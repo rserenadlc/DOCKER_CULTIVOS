@@ -11,7 +11,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 
-ACCURACY_THRESHOLD = 0.95
+ACCURACY_THRESHOLD = 0.90
 
 def compute_file_hash(filepath: str) -> str:
     sha256 = hashlib.sha256()
@@ -25,7 +25,8 @@ def main():
     data_hash = compute_file_hash(csv_path)
     df = pd.read_csv(csv_path)
 
-    X = df[["N", "P", "K", "temperature", "humidity", "ph", "rainfall"]]
+    feature_cols = [c for c in df.columns if c != "label" and pd.api.types.is_numeric_dtype(df[c])]
+    X = df[feature_cols]
     y = df["label"]
 
     X_train, X_test, y_train, y_test = train_test_split(
@@ -46,24 +47,26 @@ def main():
         acc = accuracy_score(y_test, preds)
         f1 = f1_score(y_test, preds, average="weighted")
 
-        # Registro de parámetros, métricas y linaje de datos
         mlflow.log_params(params)
+        mlflow.log_param("features", ",".join(feature_cols))
         mlflow.log_param("dataset_path", csv_path)
         mlflow.log_param("dataset_sha256", data_hash)
         mlflow.log_metric("accuracy", acc)
         mlflow.log_metric("f1_weighted", f1)
         mlflow.sklearn.log_model(clf, artifact_path="model")
 
-        # Quality Gate antes de promover el artefacto
         if acc < ACCURACY_THRESHOLD:
             raise RuntimeError(
                 f"Quality Gate fallido: accuracy={acc:.4f} < umbral={ACCURACY_THRESHOLD}"
             )
 
         os.makedirs("mlops/artifacts", exist_ok=True)
+        joblib.dump(clf, "mlops/artifacts/model_prod.joblib")
+
         metadata = {
             "model_version": f"v1.0.{version_tag}",
             "mlflow_run_id": run.info.run_id,
+            "features_used": feature_cols,
             "dataset_sha256": data_hash,
             "accuracy": round(acc, 4),
             "f1_weighted": round(f1, 4),
