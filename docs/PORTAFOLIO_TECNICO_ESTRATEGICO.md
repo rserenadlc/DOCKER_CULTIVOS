@@ -50,7 +50,7 @@ La solución se diseñó bajo el principio de separación de responsabilidades y
 
 ```mermaid
 flowchart TD
-    A[👨‍💻 Push a rama main] --> B[1. CI: Pytest<br/>Esquema CSV & Latencia < 200ms]
+    A[Push a rama main] --> B[1. CI: Pytest<br/>Esquema CSV & Latencia < 200ms]
     B --> C[2. CT: MLflow 3.x + SQLite<br/>Entrenamiento & Quality Gate >= 0.90]
     C --> D[3. CD: Docker Build<br/>Tags inmutables SHA corto]
     D --> E[4. GitOps Sync<br/>Commit automático en gitops/]
