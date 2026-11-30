@@ -13,4 +13,56 @@ En el sector agrícola mexicano, la selección empírica de cultivos sin respald
 
 Propuesta de Valor de la Solución
 DOCKER_CULTIVOS es una plataforma de inteligencia artificial lista para producción que democratiza la recomendación agrícola de precisión. A partir de una consulta geográfica intuitiva por ciudad (o parámetros de suelo y clima: Nitrógeno, Fósforo, Temperatura, Humedad, pH y Precipitación), el sistema infiere en milisegundos el cultivo óptimo con mayor probabilidad de éxito agronómico, respaldado por una arquitectura automatizada de grado industrial (MLOps + GitOps).
-2. Impacto Estratégico y Valor de NegocioDimensión EstratégicaImpacto Cuantitativo / OperativoPalanca TecnológicaTime-to-Market y AgilidadReducción del ciclo de despliegue de modelos de días (manual) a < 4 minutos totalmente automatizados.Pipeline CI/CT/CD en GitHub Actions + GitOps Sync.Eficiencia Financiera (FinOps)Optimización de 45% a 60% en costo de cómputo cloud frente a servidores dedicados 24/7.Contenedores inmutables ligeros + arquitectura serverless bajo demanda.Confiabilidad y ContinuidadDisponibilidad objetivo de 99.5% y recuperación ante fallos (Mean Time to Recovery) < 60 segundos.Healthchecks nativos (/health) + Playbook RB-01 (Rollback GitOps).Mitigación de Riesgos y Auditoría0% de despliegues no auditados en producción y bloqueo automático de modelos degradados.Quality Gate en MLflow (Accuracy >= 0.90), hash SHA-256 de datos y serialización skops.Experiencia de Usuario (Adopción)Latencia de inferencia < 15 ms (vs. umbral SLO de 200 ms) con interfaz geográfica sin fricción.Desacoplamiento FastAPI + Streamlit + inferencia optimizada.
+
+2. Impacto Estratégico y Valor de Negocio
+
+```mermaid
+flowchart LR
+    subgraph Tec ["Palancas Tecnológicas (MLOps / GitOps)"]
+        T1["Pipeline CI/CT/CD + GitOps"]
+        T2["Arquitectura Serverless Bajo Demanda"]
+        T3["Healthchecks + Playbook RB-01"]
+        T4["MLflow Quality Gate + SHA-256 + skops"]
+        T5["FastAPI + Inferencia Optimizada"]
+    end
+
+    subgraph Neg ["Impacto Estratégico y Valor de Negocio"]
+        N1["Time-to-Market: < 4 min<br/>(vs. días en despliegue manual)"]
+        N2["Eficiencia FinOps: -45% a -60%<br/>en costo de cómputo cloud"]
+        N3["Continuidad: 99.5% Disponibilidad<br/>y MTTR < 60 segundos"]
+        N4["Gobernanza: 0% despliegues<br/>no auditados o degradados"]
+        N5["Adopción UX: Latencia < 15 ms<br/>(13x mejor que SLO de 200 ms)"]
+    end
+
+    T1 --> N1
+    T2 --> N2
+    T3 --> N3
+    T4 --> N4
+    T5 --> N5
+```
+3. Arquitectura Tecnológica y Decisiones de Diseño
+La solución se diseñó bajo el principio de separación de responsabilidades y reproducibilidad total:
+  
+   - Microservicios Contenerizados (scr/Dockerfile y frontend/Dockerfile): El motor de inferencia (FastAPI) opera de forma independiente a la interfaz de usuario (Streamlit), permitiendo escalar el backend de cómputo sin afectar la capa visual y exponiendo una API REST reutilizable por aplicaciones móviles o sistemas externos.
+   - Integración Continua y Pruebas Automatizadas (tests/test_pipeline.py): Implementación de Shift-Left Testing mediante pytest. Antes de entrenar o construir contenedores, el pipeline valida automáticamente el esquema del dataset, la ausencia de valores nulos, los rangos físicos agronómicos ($0 \le \text{pH} \le 14$, $0 \le \text{Humedad} \le 100\%$) y el cumplimiento del contrato de latencia ($< 200\text{ ms}$).
+   - Entrenamiento Continuo y Registro Auditable (mlops/train_and_register.py): Uso de MLflow 3.x sobre almacenamiento transaccional SQLite (sqlite:///mlflow.db). Cada corrida calcula la huella criptográfica SHA-256 del dataset de entrenamiento, evalúa Accuracy y F1-Score ponderado, y aplica un Quality Gate estricto que impide exportar el manifiesto productivo si el modelo no supera el umbral establecido.
+   - Despliegue Continuo Declarativo (gitops/): En lugar de scripts imperativos frágiles, el pipeline actualiza declarativamente el archivo gitops/docker-compose.gitops.yml con la etiqueta inmutable del commit (SHORT_SHA) y deja trazabilidad firmada mediante el bot de integración (github-actions[bot]).
+
+```mermaid
+flowchart TD
+    A[👨‍💻 Push a rama main] --> B[1. CI: Pytest<br/>Esquema CSV & Latencia < 200ms]
+    B --> C[2. CT: MLflow 3.x + SQLite<br/>Entrenamiento & Quality Gate >= 0.90]
+    C --> D[3. CD: Docker Build<br/>Tags inmutables SHA corto]
+    D --> E[4. GitOps Sync<br/>Commit automático en gitops/]
+    
+    subgraph Producción ["Entorno Productivo Reconciliado"]
+        F[Streamlit Frontend :8501] -->|API_URL| G[FastAPI Backend :8000]
+        G -->|Logs JSON| H[Monitor Drift PSI / KS]
+        H -->|PSI >= 0.25| I[Playbook RB-02: Retrain]
+        H -->|Error 5xx / SLO| J[Playbook RB-01: Rollback]
+    end
+    
+    E -.->|Despliegue Declarativo| Producción
+```
+
+
