@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cultivos-recommender-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rserenadlc/DOCKER_CULTIVOS.git
+    targetRevision: main
+    path: gitops
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ml-production
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
