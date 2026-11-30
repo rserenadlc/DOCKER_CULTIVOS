@@ -1,0 +1,124 @@
+name: MLOps & GitOps Automated Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - 'gitops/**'
+      - '**.md'
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ci-data-and-code-tests:
+    name: 1. CI - Validación de Datos y Pruebas Unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependencias y herramientas de testing
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest mlflow scikit-learn pandas joblib
+
+      - name: Ejecutar pruebas de esquema de datos y latencia de inferencia
+        run: pytest -v tests/test_pipeline.py
+
+  ct-train-and-version:
+    name: 2. CT - Versionado MLflow y Quality Gate
+    needs: ci-data-and-code-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Instalar dependencias MLOps
+        run: |
+          pip install -r requirements.txt
+          pip install mlflow scikit-learn pandas joblib
+
+      - name: Ejecutar entrenamiento reproducible y Quality Gate
+        run: python mlops/train_and_register.py
+
+      - name: Publicar artefacto de manifiesto del modelo
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-manifest-v1.0.${{ github.run_number }}
+          path: mlops/artifacts/model_manifest.json
+
+  cd-build-and-gitops-sync:
+    name: 3. CD & GitOps - Build Docker y Sincronización Declarativa
+    needs: ct-train-and-version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Descargar manifiesto aprobado
+        uses: actions/download-artifact@v4
+        with:
+          name: model-manifest-v1.0.${{ github.run_number }}
+          path: mlops/artifacts/
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login en Docker Hub (si hay credenciales configuradas)
+        if: env.DOCKER_USER != ''
+        env:
+          DOCKER_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKER_PASS: ${{ secrets.DOCKERHUB_TOKEN }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build de imágenes inmutables (tag SHA corto)
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "SHORT_SHA=$SHORT_SHA" >> $GITHUB_ENV
+          docker build -t richarddees/cultivos-backend:${SHORT_SHA} -t richarddees/cultivos-backend:latest .
+          docker build -t richarddees/cultivos-frontend:${SHORT_SHA} -t richarddees/cultivos-frontend:latest ./frontend
+
+      - name: Push a Docker Hub (cuando existen credenciales)
+        if: env.DOCKER_USER != ''
+        env:
+          DOCKER_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          docker push richarddees/cultivos-backend:${SHORT_SHA}
+          docker push richarddees/cultivos-backend:latest
+          docker push richarddees/cultivos-frontend:${SHORT_SHA}
+          docker push richarddees/cultivos-frontend:latest
+
+      - name: GitOps Reconcile - Actualizar manifiesto declarativo de producción
+        run: |
+          sed -i "s|richarddees/cultivos-backend:.*|richarddees/cultivos-backend:${SHORT_SHA}|g" gitops/docker-compose.gitops.yml
+          sed -i "s|richarddees/cultivos-frontend:.*|richarddees/cultivos-frontend:${SHORT_SHA}|g" gitops/docker-compose.gitops.yml
+          sed -i "s|MODEL_VERSION=.*|MODEL_VERSION=v1.0.${{ github.run_number }}|g" gitops/docker-compose.gitops.yml
+
+      - name: Commit y Push del estado deseado GitOps
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add gitops/docker-compose.gitops.yml
+          git diff --staged --quiet || git commit -m "chore(gitops): sync production images to ${SHORT_SHA} [skip ci]"
+          git push
