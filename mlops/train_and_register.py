@@ -53,7 +53,11 @@ def main():
         mlflow.log_param("dataset_sha256", data_hash)
         mlflow.log_metric("accuracy", acc)
         mlflow.log_metric("f1_weighted", f1)
-        mlflow.sklearn.log_model(clf, artifact_path="model")
+        mlflow.sklearn.log_model(
+            clf,
+            name="model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"]
+        )
 
         if acc < ACCURACY_THRESHOLD:
             raise RuntimeError(
