@@ -1,7 +1,7 @@
-version: "3.9"
+version: "3.8"
 
 services:
-  cultivos-backend:
+  backend:
     image: richarddees/cultivos-backend:v1
     container_name: cultivos-backend-prod
     restart: always
@@ -11,16 +11,18 @@ services:
       - ENVIRONMENT=production
       - MODEL_VERSION=v1.0.0
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
-      interval: 30s
-      timeout: 10s
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
       retries: 3
 
-  cultivos-frontend:
+  frontend:
     image: richarddees/cultivos-frontend:v1
     container_name: cultivos-frontend-prod
     restart: always
     ports:
       - "8501:8501"
+    environment:
+      - API_URL=http://backend:8000
     depends_on:
-      - cultivos-backend
+      - backend
