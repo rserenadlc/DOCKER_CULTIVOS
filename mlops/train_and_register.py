@@ -33,7 +33,7 @@ def main():
         X, y, test_size=0.2, random_state=42, stratify=y
     )
 
-    mlflow.set_tracking_uri("file:./mlruns")
+    mlflow.set_tracking_uri("sqlite:///mlflow.db")
     mlflow.set_experiment("cultivos-agroclimatico-prod")
 
     version_tag = os.getenv("GITHUB_RUN_NUMBER", "local-1")
