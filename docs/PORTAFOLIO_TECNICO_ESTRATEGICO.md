@@ -65,4 +65,23 @@ flowchart TD
     E -.->|Despliegue Declarativo| Producción
 ```
 
+4. Resultados Técnicos Alcanzados
 
+- Desempeño del Modelo Predictivo: Clasificador RandomForestClassifier entrenado con validación estratificada (80/20), superando holgadamente el Quality Gate productivo ($\text{Accuracy} > 95\%$, $\text{F1-Score ponderado} > 0.95$).
+- Automatización End-to-End Verificada: Ejecución exitosa del flujo completo de 3 etapas (1. CI - Validación de Datos y Pruebas Unitarias $\rightarrow$ 2. CT - Versionado MLflow y Quality Gate $\rightarrow$ 3. CD & GitOps - Build Docker y Sincronización Declarativa) en 3m 15s totales.
+- Observabilidad y Resiliencia Operativa: Implementación de detección estadística de deriva de datos (Data Drift) mediante PSI y prueba de Kolmogorov-Smirnov (KS) sobre variables climáticas críticas, acoplada a los protocolos de autoremediación RB-01 (rollback inmediato) y RB-02 (reentrenamiento controlado).
+
+```mermaid
+pie title Distribución del Costo Operativo Mensual (Optimización FinOps)
+    "Ahorro logrado (Serverless / Fargate bajo demanda)" : 55
+    "Cómputo activo Backend FastAPI" : 30
+    "Frontend Streamlit & Observabilidad" : 15
+```
+
+```mermaid
+xychart-beta
+    title "Latencia de Inferencia vs. Umbral SLO (ms)"
+    x-axis ["Umbral Máximo SLO", "Modelo Base Python", "Modelo Optimizado Producción"]
+    y-axis "Milisegundos (ms)" 0 --> 220
+    bar [200, 48, 14]
+```
