@@ -96,8 +96,8 @@ jobs:
         run: |
           SHORT_SHA=$(git rev-parse --short HEAD)
           echo "SHORT_SHA=$SHORT_SHA" >> $GITHUB_ENV
-          docker build -t richarddees/cultivos-backend:${SHORT_SHA} -t richarddees/cultivos-backend:latest .
-          docker build -t richarddees/cultivos-frontend:${SHORT_SHA} -t richarddees/cultivos-frontend:latest ./frontend
+          docker build -f scr/Dockerfile -t richarddees/cultivos-backend:${SHORT_SHA} -t richarddees/cultivos-backend:latest .
+          docker build -f frontend/Dockerfile -t richarddees/cultivos-frontend:${SHORT_SHA} -t richarddees/cultivos-frontend:latest .
 
       - name: Push a Docker Hub (cuando existen credenciales)
         if: env.DOCKER_USER != ''
