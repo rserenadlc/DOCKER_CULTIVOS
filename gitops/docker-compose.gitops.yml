@@ -2,14 +2,14 @@ version: "3.8"
 
 services:
   backend:
-    image: richarddees/cultivos-backend:4bcd79e
+    image: richarddees/cultivos-backend:eef3a93
     container_name: cultivos-backend-prod
     restart: always
     ports:
       - "8000:8000"
     environment:
       - ENVIRONMENT=production
-      - MODEL_VERSION=v1.0.8
+      - MODEL_VERSION=v1.0.9
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -17,7 +17,7 @@ services:
       retries: 3
 
   frontend:
-    image: richarddees/cultivos-frontend:4bcd79e
+    image: richarddees/cultivos-frontend:eef3a93
     container_name: cultivos-frontend-prod
     restart: always
     ports:
